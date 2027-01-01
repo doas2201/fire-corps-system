@@ -2310,7 +2310,7 @@ Ver.1.0.2
                         }).length;
                         const attendeeDisplay = buildAttendeeDisplay(attendees);
                         const dateDisplay = buildDateDisplay(activity.date);
-                        const vehicleBadge = buildVehicleBadge(activity, countedLen);
+                        const vehicleBadge = buildVehicleBadge(activity);
                         return `
                             <div data-activity-id="${activity.id}" class="activity-card" style="padding:0.5rem 0;border-bottom:1px solid #eee;cursor:pointer;" onmouseover="this.style.background='#f8f9fa'" onmouseout="this.style.background=''">
                                 <div style="font-weight:bold;">${activity.content || '（活動内容未入力）'}${vehicleBadge}</div>
@@ -3242,11 +3242,11 @@ Ver.1.0.2
         }
 
         // 車両バッジHTML生成
-        function buildVehicleBadge(activity, countedLen) {
+        // 出動種別に関係なく、乗っている人数（部長や除外フラグの人も含めた実人数）が4人未満なら一般車両出動
+        function buildVehicleBadge(activity) {
             if (!activity.vehicleDispatch) return '';
-            const isKasai = activity.operationType === '火災';
-            const isSmall = countedLen <= 3;
-            const label = (isKasai && isSmall) ? '一般車両出動' : '車両出動';
+            const riders = (activity.attendees || []).length;
+            const label = riders < 4 ? '一般車両出動' : '車両出動';
             return `<span style="background:#dc3545;color:white;font-size:0.75rem;padding:0.1rem 0.4rem;border-radius:8px;margin-left:0.4rem;font-weight:normal;">🚗 ${label}</span>`;
         }
 
@@ -3439,7 +3439,7 @@ Ver.1.0.2
 
                 const attendeeDisplay = buildAttendeeDisplay(attendees);
                 const dateDisplay = buildDateDisplay(activity.date);
-                const vehicleBadge = buildVehicleBadge(activity, countedLen);
+                const vehicleBadge = buildVehicleBadge(activity);
 
                 const incompleteBadge = activity.isIncomplete
                     ? `<span style="background:#ffc107;color:#212529;font-size:0.75rem;padding:0.15rem 0.5rem;border-radius:10px;margin-left:0.5rem;">未入力あり</span>` : '';
