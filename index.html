@@ -3227,9 +3227,10 @@ Ver.1.0.2
                 const rank = r === -1 ? 999 : r;
                 if (rank < topRank) { topRank = rank; topMember = m; }
             });
-            const rest = counted.length - 1;
+            // 人数は先頭の役職者（部長など）も含めて数える（例: 部長＋3人 → 部長以下4名）
+            const total = counted.length;
             const label = topMember ? topMember.role : '団員';
-            return rest > 0 ? `${label}以下${rest}名` : `${label}1名`;
+            return total > 1 ? `${label}以下${total}名` : `${label}1名`;
         }
 
         // 日付表示文字列生成
