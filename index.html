@@ -613,13 +613,23 @@ Ver.1.0.2
 </div>
 <div class="form-group">
 <label for="operationType">運行内容</label>
-<select id="operationType">
+<select id="operationType" onchange="toggleOtherUnit()">
 <option value="">選択してください</option>
 <option value="火災">火災</option>
 <option value="警戒">警戒</option>
 <option value="訓練">訓練</option>
 <option value="点検等">点検等</option>
 </select>
+</div>
+<div class="form-group" id="otherUnitGroup" style="display:none;">
+<label for="otherUnitRiders">他の部の乗車人数（2部・3部の人を乗せたとき）</label>
+<div style="display:flex;align-items:center;gap:0.5rem;">
+<button class="btn" type="button" onclick="changeOtherUnitRiders(-1)" style="background:#6c757d;color:white;padding:0.25rem 0.9rem;">−</button>
+<input id="otherUnitRiders" type="number" inputmode="numeric" min="0" max="20" value="0" style="width:4rem;text-align:center;padding:0.5rem;border:2px solid var(--border);border-radius:7px;font-size:0.95rem;">
+<span>名</span>
+<button class="btn" type="button" onclick="changeOtherUnitRiders(1)" style="background:#6c757d;color:white;padding:0.25rem 0.9rem;">＋</button>
+</div>
+<div style="font-size:0.75rem;color:var(--text-light);margin-top:0.3rem;">※ 出動人員と合わせて4人以上なら「緊急車両出動」、4人未満なら「一般車両出動」と表示</div>
 </div>
 <div class="form-group">
 <label for="meterDistance">メーター距離数</label>
@@ -1878,6 +1888,21 @@ Ver.1.0.2
             if (vehicleDispatch) {
                 setLatestMeterDistance();
             }
+            toggleOtherUnit();
+        }
+
+        // 他の部の乗車人数欄（運行内容が火災のときだけ表示）
+        function toggleOtherUnit() {
+            const group = document.getElementById('otherUnitGroup');
+            if (!group) return;
+            const isKasai = document.getElementById('operationType').value === '火災';
+            group.style.display = isKasai ? 'block' : 'none';
+        }
+
+        function changeOtherUnitRiders(delta) {
+            const input = document.getElementById('otherUnitRiders');
+            const v = Math.max(0, (parseInt(input.value) || 0) + delta);
+            input.value = v;
         }
 
         // 最新のメーター距離数を設定
@@ -2109,6 +2134,9 @@ Ver.1.0.2
                 activityData.operationStart = getTimeValue('operationStart');
                 activityData.operationEnd = getTimeValue('operationEnd');
                 activityData.vehicleMemo = document.getElementById('vehicleMemo').value;
+                // 他の部の乗車人数は火災のときだけ記録
+                activityData.otherUnitRiders = activityData.operationType === '火災'
+                    ? Math.max(0, parseInt(document.getElementById('otherUnitRiders').value) || 0) : 0;
             }
 
             if (editingId) {
@@ -3242,11 +3270,18 @@ Ver.1.0.2
         }
 
         // 車両バッジHTML生成
-        // 出動種別に関係なく、乗っている人数（部長や除外フラグの人も含めた実人数）が4人未満なら一般車両出動
+        // 乗車人数（出動人員全員＋他の部の乗車人数）
+        function countVehicleRiders(activity) {
+            return (activity.attendees || []).length + (parseInt(activity.otherUnitRiders) || 0);
+        }
+
+        // 火災のときだけ、乗車4人以上なら緊急車両出動、4人未満なら一般車両出動。火災以外は「車両出動」
         function buildVehicleBadge(activity) {
             if (!activity.vehicleDispatch) return '';
-            const riders = (activity.attendees || []).length;
-            const label = riders < 4 ? '一般車両出動' : '車両出動';
+            let label = '車両出動';
+            if (activity.operationType === '火災') {
+                label = countVehicleRiders(activity) >= 4 ? '緊急車両出動' : '一般車両出動';
+            }
             return `<span style="background:#dc3545;color:white;font-size:0.75rem;padding:0.1rem 0.4rem;border-radius:8px;margin-left:0.4rem;font-weight:normal;">🚗 ${label}</span>`;
         }
 
@@ -3275,6 +3310,7 @@ Ver.1.0.2
                     <div style="font-weight:bold;margin-bottom:0.5rem;">🚗 車両情報</div>
                     <div style="font-size:0.9rem;line-height:1.8;">
                         運行内容: ${activity.operationType || '未設定'}<br>
+                        ${activity.operationType === '火災' ? `乗車人数: ${countVehicleRiders(activity)}名${activity.otherUnitRiders > 0 ? `（うち他の部 ${activity.otherUnitRiders}名）` : ''}<br>` : ''}
                         運転者: ${driverName}<br>
                         筆頭（飲酒確認者）: ${(activity.driver === activity.leader || activity.leader === 'driver-only' || !activity.leader) ? '（なし）' : leaderName}<br>
                         メーター距離: ${activity.meterDistance || 0} km<br>
@@ -3516,6 +3552,8 @@ Ver.1.0.2
                 document.getElementById('operationStart').value = activity.operationStart || '';
                 document.getElementById('operationEnd').value = activity.operationEnd || '';
                 document.getElementById('vehicleMemo').value = activity.vehicleMemo || '';
+                document.getElementById('otherUnitRiders').value = activity.otherUnitRiders || 0;
+                toggleOtherUnit();
             }
 
             // 出動人員チェックボックスを再初期化してチェック状態を設定
